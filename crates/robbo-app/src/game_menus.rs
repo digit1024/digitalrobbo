@@ -9,11 +9,10 @@ use crate::input::{begin_playing, InputCooldown};
 use crate::levels::{LevelRegistry, LevelSelection};
 use crate::persistence::{GameFont, GameSave};
 use crate::ui::SpeedrunTimer;
+use crate::ui_theme::{self, AMBER, DANGER, TEXT};
 use crate::viewport;
 
-const PANEL_W: f32 = 844.0;
-const PANEL_H: f32 = 528.0;
-const PANEL_PAD: f32 = 36.0;
+const PANEL_W: f32 = 460.0;
 
 #[derive(Component)]
 pub struct GameMenuRoot;
@@ -27,7 +26,21 @@ pub enum GameMenuAction {
     Retry,
     LevelSelect,
     Share,
+    PackPrev,
+    PackNext,
+    LevelPrev,
+    LevelNext,
+    Play,
 }
+
+#[derive(Component)]
+pub struct LevelSelectPackValue;
+
+#[derive(Component)]
+pub struct LevelSelectLevelValue;
+
+#[derive(Component)]
+pub struct LevelSelectStatus;
 
 pub fn spawn_game_menu(
     mut commands: Commands,
@@ -48,21 +61,16 @@ pub fn spawn_game_menu(
         return;
     };
     match state.get() {
-        AppState::Paused => spawn_pause_menu(&mut commands, &asset_server, &font, window),
-        AppState::LevelComplete => spawn_victory_menu(
-            &mut commands,
-            &asset_server,
-            &font,
-            window,
-            &save,
-            &session,
-            &timer,
-        ),
+        AppState::Paused => spawn_pause_menu(&mut commands, &font, window),
+        AppState::LevelComplete => {
+            spawn_victory_menu(&mut commands, &font, window, &save, &session, &timer)
+        }
         AppState::GameOver => {
-            spawn_defeat_menu(&mut commands, &asset_server, &font, window, &session, &timer)
+            spawn_defeat_menu(&mut commands, &font, window, &session, &timer)
         }
         AppState::LevelSelect => spawn_level_select_menu(
             &mut commands,
+            &asset_server,
             &font,
             window,
             &registry,
@@ -75,107 +83,52 @@ pub fn spawn_game_menu(
 
 fn menu_scale(window: &Window) -> f32 {
     let scale = viewport::ui_scale(window);
-    let max_w = window.width() * 0.72;
+    let max_w = window.width() * 0.88;
     (max_w / PANEL_W).min(1.0) * scale
 }
 
-fn panel_content_width(panel_w: f32, scale: f32) -> f32 {
-    panel_w - 2.0 * PANEL_PAD * scale
-}
-
-fn spawn_backdrop(parent: &mut ChildSpawnerCommands) {
-    parent.spawn((
+fn modal_root<'a>(commands: &'a mut Commands) -> bevy::ecs::system::EntityCommands<'a> {
+    commands.spawn((
         Node {
             position_type: PositionType::Absolute,
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
             ..default()
         },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.35)),
-        ZIndex(0),
-    ));
+        ZIndex(150),
+        GameMenuRoot,
+    ))
 }
 
-fn spawn_pause_menu(
-    commands: &mut Commands,
-    asset_server: &AssetServer,
-    font: &GameFont,
-    window: &Window,
-) {
+fn spawn_pause_menu(commands: &mut Commands, font: &GameFont, window: &Window) {
     let scale = menu_scale(window);
-    let title_size = 34.0 * scale;
-    let item_size = 28.0 * scale;
-    let panel_w = PANEL_W * scale;
-    let panel_h = PANEL_H * scale;
+    let title_size = 30.0 * scale;
+    let item_size = 20.0 * scale;
 
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                ..default()
-            },
-            ZIndex(150),
-            GameMenuRoot,
-        ))
-        .with_children(|root| {
-            spawn_backdrop(root);
-            root.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
-                    justify_content: JustifyContent::Center,
-                    align_items: AlignItems::Center,
-                    ..default()
-                },
-                ZIndex(1),
-            ))
-            .with_children(|center| {
-            center.spawn((
-                Node {
-                    width: Val::Px(panel_w),
-                    height: Val::Px(panel_h),
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    row_gap: Val::Px(14.0 * scale),
-                    ..default()
-                },
-            ))
-            .with_children(|panel| {
-                panel.spawn((
-                    ImageNode {
-                        image: asset_server.load("ui/menu_panel.png"),
-                        ..default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        width: Val::Percent(100.0),
-                        height: Val::Percent(100.0),
-                        ..default()
-                    },
-                ));
-                spawn_title(
-                    panel,
-                    font,
-                    title_size,
-                    scale,
-                    panel_w,
-                    "PAUSED",
-                );
-                spawn_text_button(panel, font, item_size, "RESUME", GameMenuAction::Resume);
-                spawn_text_button(panel, font, item_size, "Reset", GameMenuAction::Restart);
-                spawn_text_button(panel, font, item_size, "Main Menu", GameMenuAction::MainMenu);
-            });
+    modal_root(commands).with_children(|root| {
+        ui_theme::spawn_backdrop(root);
+        ui_theme::with_center_panel(root, scale, PANEL_W * scale, |panel| {
+            ui_theme::spawn_title(panel, font, title_size, scale, "PAUSED", TEXT);
+            ui_theme::spawn_button(
+                panel,
+                font,
+                item_size,
+                scale,
+                "RESUME",
+                true,
+                true,
+                GameMenuAction::Resume,
+            );
+            ui_theme::spawn_button_row(panel, scale, |row| {
+                ui_theme::spawn_button(row, font, item_size, scale, "RESTART", false, false, GameMenuAction::Restart);
+                ui_theme::spawn_button(row, font, item_size, scale, "MAIN MENU", false, false, GameMenuAction::MainMenu);
             });
         });
+    });
 }
 
 fn spawn_victory_menu(
     commands: &mut Commands,
-    asset_server: &AssetServer,
     font: &GameFont,
     window: &Window,
     save: &GameSave,
@@ -183,12 +136,9 @@ fn spawn_victory_menu(
     timer: &SpeedrunTimer,
 ) {
     let scale = menu_scale(window);
-    let title_size = 34.0 * scale;
-    let row_size = 22.0 * scale;
-    let panel_w = PANEL_W * scale;
-    let panel_h = PANEL_H * scale;
-    let content_w = panel_content_width(panel_w, scale);
-    let btn = 58.0 * scale;
+    let title_size = 30.0 * scale;
+    let row_size = 19.0 * scale;
+    let item_size = 20.0 * scale;
 
     let key = (session.level_index + 1).to_string();
     let progress = save
@@ -199,258 +149,95 @@ fn spawn_victory_menu(
     let best_time_secs = progress.map(|p| p.best_time_ms / 1000).unwrap_or(0);
     let best_tries = progress.map(|p| p.best_tries).unwrap_or(session.tries);
     let time_secs = timer.elapsed_ms / 1000;
-    let best_time = format!("{best_time_secs}");
+    let best_time = format!("{best_time_secs}s");
     let best_tries_str = format!("{best_tries}");
-    let time_str = format!("{time_secs}");
+    let time_str = format!("{time_secs}s");
     let tries_str = format!("{}", session.tries);
 
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                ..default()
-            },
-            ZIndex(150),
-            GameMenuRoot,
-        ))
-        .with_children(|root| {
-            spawn_backdrop(root);
-            root.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
-                    justify_content: JustifyContent::Center,
-                    align_items: AlignItems::Center,
-                    ..default()
-                },
-                ZIndex(1),
-            ))
-            .with_children(|center| {
-            center.spawn((
-                Node {
-                    width: Val::Px(panel_w),
-                    height: Val::Px(panel_h),
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::FlexStart,
-                    padding: UiRect::all(Val::Px(PANEL_PAD * scale)),
-                    ..default()
-                },
-            ))
-            .with_children(|panel| {
-                panel.spawn((
-                    ImageNode {
-                        image: asset_server.load("ui/menu_panel.png"),
-                        ..default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        width: Val::Percent(100.0),
-                        height: Val::Percent(100.0),
-                        ..default()
-                    },
-                ));
-                spawn_title(panel, font, title_size, scale, content_w, "WELL DONE!!!");
-                panel
-                    .spawn((
-                        Node {
-                            width: Val::Px(content_w),
-                            flex_grow: 1.0,
-                            flex_direction: FlexDirection::Column,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            ..default()
-                        },
-                    ))
-                    .with_children(|stats_zone| {
-                        spawn_stats_block(
-                            stats_zone,
-                            font,
-                            row_size,
-                            scale,
-                            content_w,
-                            &[
-                                ("BEST TIME:", best_time.as_str()),
-                                ("MIN TRIES:", best_tries_str.as_str()),
-                                ("TIME:", time_str.as_str()),
-                                ("TRIES:", tries_str.as_str()),
-                            ],
-                        );
-                    });
-
-                panel
-                    .spawn((
-                        Node {
-                            width: Val::Px(content_w),
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            column_gap: Val::Px(18.0 * scale),
-                            padding: UiRect::top(Val::Px(8.0 * scale)),
-                            ..default()
-                        },
-                    ))
-                    .with_children(|row| {
-                        spawn_icon_button(
-                            row,
-                            asset_server,
-                            btn,
-                            "ui/facebook.png",
-                            GameMenuAction::Share,
-                        );
-                        spawn_icon_button(
-                            row,
-                            asset_server,
-                            btn,
-                            "ui/replay.png",
-                            GameMenuAction::Restart,
-                        );
-                        spawn_icon_button(
-                            row,
-                            asset_server,
-                            btn,
-                            "ui/next.png",
-                            GameMenuAction::NextLevel,
-                        );
-                    });
-            });
+    modal_root(commands).with_children(|root| {
+        ui_theme::spawn_backdrop(root);
+        ui_theme::with_center_panel(root, scale, PANEL_W * scale, |panel| {
+            ui_theme::spawn_title(panel, font, title_size, scale, "LEVEL COMPLETE!", AMBER);
+            ui_theme::spawn_stats(
+                panel,
+                font,
+                row_size,
+                scale,
+                &[
+                    ("TIME", time_str.as_str()),
+                    ("BEST TIME", best_time.as_str()),
+                    ("TRIES", tries_str.as_str()),
+                    ("MIN TRIES", best_tries_str.as_str()),
+                ],
+            );
+            ui_theme::spawn_button(
+                panel,
+                font,
+                item_size,
+                scale,
+                "NEXT LEVEL",
+                true,
+                true,
+                GameMenuAction::NextLevel,
+            );
+            ui_theme::spawn_button_row(panel, scale, |row| {
+                ui_theme::spawn_button(row, font, item_size, scale, "REPLAY", false, false, GameMenuAction::Restart);
+                ui_theme::spawn_button(row, font, item_size, scale, "SHARE", false, false, GameMenuAction::Share);
+                ui_theme::spawn_button(row, font, item_size, scale, "MENU", false, false, GameMenuAction::MainMenu);
             });
         });
+    });
 }
 
 fn spawn_defeat_menu(
     commands: &mut Commands,
-    asset_server: &AssetServer,
     font: &GameFont,
     window: &Window,
     session: &GameSession,
     timer: &SpeedrunTimer,
 ) {
     let scale = menu_scale(window);
-    let title_size = 34.0 * scale;
-    let row_size = 22.0 * scale;
-    let panel_w = PANEL_W * scale;
-    let panel_h = PANEL_H * scale;
-    let content_w = panel_content_width(panel_w, scale);
-    let btn = 58.0 * scale;
+    let title_size = 30.0 * scale;
+    let row_size = 19.0 * scale;
+    let item_size = 20.0 * scale;
     let time_secs = timer.elapsed_ms / 1000;
-    let time_str = format!("{time_secs}");
+    let time_str = format!("{time_secs}s");
     let tries_str = format!("{}", session.tries);
 
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                ..default()
-            },
-            ZIndex(150),
-            GameMenuRoot,
-        ))
-        .with_children(|root| {
-            spawn_backdrop(root);
-            root.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
-                    justify_content: JustifyContent::Center,
-                    align_items: AlignItems::Center,
-                    ..default()
-                },
-                ZIndex(1),
-            ))
-            .with_children(|center| {
-            center.spawn((
-                Node {
-                    width: Val::Px(panel_w),
-                    height: Val::Px(panel_h),
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::FlexStart,
-                    padding: UiRect::all(Val::Px(PANEL_PAD * scale)),
-                    ..default()
-                },
-            ))
-            .with_children(|panel| {
-                panel.spawn((
-                    ImageNode {
-                        image: asset_server.load("ui/menu_panel.png"),
-                        ..default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        width: Val::Percent(100.0),
-                        height: Val::Percent(100.0),
-                        ..default()
-                    },
-                ));
-                spawn_title(panel, font, title_size, scale, content_w, "GAME OVER");
-                panel
-                    .spawn((
-                        Node {
-                            width: Val::Px(content_w),
-                            flex_grow: 1.0,
-                            flex_direction: FlexDirection::Column,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            ..default()
-                        },
-                    ))
-                    .with_children(|stats_zone| {
-                        spawn_stats_block(
-                            stats_zone,
-                            font,
-                            row_size,
-                            scale,
-                            content_w,
-                            &[
-                                ("TIME:", time_str.as_str()),
-                                ("TRIES:", tries_str.as_str()),
-                            ],
-                        );
-                    });
-
-                panel
-                    .spawn((
-                        Node {
-                            width: Val::Px(content_w),
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            column_gap: Val::Px(18.0 * scale),
-                            padding: UiRect::top(Val::Px(8.0 * scale)),
-                            ..default()
-                        },
-                    ))
-                    .with_children(|row| {
-                        spawn_icon_button(
-                            row,
-                            asset_server,
-                            btn,
-                            "ui/replay.png",
-                            GameMenuAction::Retry,
-                        );
-                        spawn_text_button(row, font, 24.0 * scale, "Main Menu", GameMenuAction::MainMenu);
-                    });
-            });
+    modal_root(commands).with_children(|root| {
+        ui_theme::spawn_backdrop(root);
+        ui_theme::with_center_panel(root, scale, PANEL_W * scale, |panel| {
+            ui_theme::spawn_title(panel, font, title_size, scale, "GAME OVER", DANGER);
+            ui_theme::spawn_stats(
+                panel,
+                font,
+                row_size,
+                scale,
+                &[("TIME", time_str.as_str()), ("TRIES", tries_str.as_str())],
+            );
+            ui_theme::spawn_button(
+                panel,
+                font,
+                item_size,
+                scale,
+                "RETRY",
+                true,
+                true,
+                GameMenuAction::Retry,
+            );
+            ui_theme::spawn_button_row(panel, scale, |row| {
+                ui_theme::spawn_button(row, font, item_size, scale, "LEVEL SELECT", false, false, GameMenuAction::LevelSelect);
+                ui_theme::spawn_button(row, font, item_size, scale, "MAIN MENU", false, false, GameMenuAction::MainMenu);
             });
         });
+    });
 }
 
-fn spawn_level_select_menu(
-    commands: &mut Commands,
-    font: &GameFont,
-    window: &Window,
+fn level_select_info(
     registry: &LevelRegistry,
     selection: &LevelSelection,
     save: &GameSave,
-) {
-    let scale = viewport::ui_scale(window);
+) -> (String, String, bool) {
     let pack = registry.pack_by_index(selection.pack_index);
     let pack_name = pack.map(|p| p.name.as_str()).unwrap_or("?");
     let level_count = pack.map(|p| p.levels.len()).unwrap_or(0);
@@ -466,217 +253,107 @@ fn spawn_level_select_menu(
                 && lvl.index > 0
         })
         .unwrap_or(false);
-    let star = if completed { " *DONE*" } else { "" };
-    let label = format!(
-        "LEVEL SELECT\n\nPack:  {}  ({}/{} packs)\nLevel: {} / {}{}\n\n[Up/Down] change pack   [Left/Right] change level\n[Enter] play            [Esc] back",
+    let pack_value = format!(
+        "{}  ({}/{})",
         pack_name,
         selection.pack_index + 1,
-        registry.packs.len(),
-        selection.level_index + 1,
-        level_count,
-        star,
+        registry.packs.len()
     );
-
-    commands.spawn((
-        Text::new(label),
-        TextFont {
-            font: font.0.clone(),
-            font_size: 24.0 * scale,
-            ..default()
-        },
-        TextColor(Color::srgb(0.92, 0.92, 1.0)),
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(60.0),
-            left: Val::Px(40.0),
-            ..default()
-        },
-        ZIndex(50),
-        GameMenuRoot,
-    ));
+    let level_value = format!("{} / {}", selection.level_index + 1, level_count);
+    (pack_value, level_value, completed)
 }
 
-fn spawn_title(
-    parent: &mut ChildSpawnerCommands,
+fn spawn_level_select_menu(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
     font: &GameFont,
-    font_size: f32,
-    scale: f32,
-    content_w: f32,
-    text: &str,
+    window: &Window,
+    registry: &LevelRegistry,
+    selection: &LevelSelection,
+    save: &GameSave,
 ) {
-    parent.spawn((
-        Text::new(text),
-        TextFont {
-            font: font.0.clone(),
-            font_size,
-            ..default()
-        },
-        TextLayout::new_with_justify(Justify::Center),
-        TextColor(Color::srgb(0.97, 0.97, 1.0)),
-        Node {
-            width: Val::Px(content_w),
-            margin: UiRect::bottom(Val::Px(12.0 * scale)),
-            ..default()
-        },
-    ));
-}
+    let scale = menu_scale(window);
+    let title_size = 30.0 * scale;
+    let row_size = 18.0 * scale;
+    let item_size = 20.0 * scale;
+    let (pack_value, level_value, completed) = level_select_info(registry, selection, save);
 
-fn spawn_stats_block(
-    parent: &mut ChildSpawnerCommands,
-    font: &GameFont,
-    row_size: f32,
-    scale: f32,
-    content_w: f32,
-    rows: &[(&str, &str)],
-) {
-    parent
-        .spawn((
-            Node {
-                width: Val::Px(content_w),
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(6.0 * scale),
-                padding: UiRect::horizontal(Val::Px(24.0 * scale)),
-                ..default()
-            },
-        ))
-        .with_children(|block| {
-            for (label, value) in rows {
-                spawn_stat_row(block, font, row_size, scale, label, value);
-            }
-        });
-}
-
-fn spawn_stat_row(
-    parent: &mut ChildSpawnerCommands,
-    font: &GameFont,
-    font_size: f32,
-    scale: f32,
-    label: &str,
-    value: &str,
-) {
-    parent
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                ..default()
-            },
-        ))
-        .with_children(|row| {
-            row.spawn((
-                Node {
-                    width: Val::Percent(58.0),
-                    justify_content: JustifyContent::FlexEnd,
-                    padding: UiRect::right(Val::Px(10.0 * scale)),
-                    ..default()
-                },
-            ))
-            .with_children(|cell| {
-                cell.spawn((
-                    Text::new(label),
-                    TextFont {
-                        font: font.0.clone(),
-                        font_size,
-                        ..default()
-                    },
-                    TextLayout::new_with_justify(Justify::Right),
-                    TextColor(Color::srgb(0.92, 0.92, 1.0)),
-                    Node {
-                        width: Val::Percent(100.0),
-                        ..default()
-                    },
-                ));
-            });
-            row.spawn((
-                Node {
-                    width: Val::Percent(42.0),
-                    justify_content: JustifyContent::FlexStart,
-                    ..default()
-                },
-            ))
-            .with_children(|cell| {
-                cell.spawn((
-                    Text::new(value),
-                    TextFont {
-                        font: font.0.clone(),
-                        font_size,
-                        ..default()
-                    },
-                    TextLayout::new_with_justify(Justify::Left),
-                    TextColor(Color::srgb(0.97, 0.97, 1.0)),
-                    Node {
-                        width: Val::Percent(100.0),
-                        ..default()
-                    },
-                ));
-            });
-        });
-}
-
-fn spawn_text_button(
-    parent: &mut ChildSpawnerCommands,
-    font: &GameFont,
-    font_size: f32,
-    label: &str,
-    action: GameMenuAction,
-) {
-    parent
-        .spawn((
-            Button,
-            Node {
-                padding: UiRect::axes(Val::Px(12.0), Val::Px(6.0)),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.12, 0.12, 0.18, 0.45)),
-            action,
-        ))
-        .with_children(|btn| {
-            btn.spawn((
-                Text::new(label),
+    modal_root(commands).with_children(|root| {
+        ui_theme::spawn_backdrop(root);
+        ui_theme::with_center_panel(root, scale, PANEL_W * scale, |panel| {
+            ui_theme::spawn_title(panel, font, title_size, scale, "LEVEL SELECT", TEXT);
+            ui_theme::spawn_icon_stepper_row(
+                panel,
+                font,
+                asset_server,
+                row_size,
+                scale,
+                "PACK",
+                &pack_value,
+                LevelSelectPackValue,
+                GameMenuAction::PackPrev,
+                GameMenuAction::PackNext,
+            );
+            ui_theme::spawn_icon_stepper_row(
+                panel,
+                font,
+                asset_server,
+                row_size,
+                scale,
+                "LEVEL",
+                &level_value,
+                LevelSelectLevelValue,
+                GameMenuAction::LevelPrev,
+                GameMenuAction::LevelNext,
+            );
+            panel.spawn((
+                Text::new(if completed { "COMPLETED" } else { "" }),
                 TextFont {
                     font: font.0.clone(),
-                    font_size,
+                    font_size: row_size,
                     ..default()
                 },
-                TextColor(Color::srgb(0.95, 0.95, 1.0)),
-            ));
-        });
-}
-
-fn spawn_icon_button(
-    parent: &mut ChildSpawnerCommands,
-    asset_server: &AssetServer,
-    size: f32,
-    icon_path: &str,
-    action: GameMenuAction,
-) {
-    parent
-        .spawn((
-            Button,
-            Node {
-                width: Val::Px(size),
-                height: Val::Px(size),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                ..default()
-            },
-            BackgroundColor(Color::NONE),
-            action,
-        ))
-        .with_children(|btn| {
-            btn.spawn((
-                ImageNode {
-                    image: asset_server.load(icon_path.to_string()),
-                    ..default()
-                },
+                TextLayout::new_with_justify(Justify::Center),
+                TextColor(if completed {
+                    ui_theme::AMBER
+                } else {
+                    ui_theme::TEXT_DIM
+                }),
                 Node {
-                    width: Val::Px(size * 0.92),
-                    height: Val::Px(size * 0.92),
+                    width: Val::Percent(100.0),
+                    ..default()
+                },
+                LevelSelectStatus,
+            ));
+            ui_theme::spawn_button(
+                panel,
+                font,
+                item_size,
+                scale,
+                "PLAY",
+                true,
+                true,
+                GameMenuAction::Play,
+            );
+            ui_theme::spawn_button_row(panel, scale, |row| {
+                ui_theme::spawn_button(row, font, item_size, scale, "MAIN MENU", false, false, GameMenuAction::MainMenu);
+            });
+            panel.spawn((
+                Text::new("[Arrows] browse   [Enter] play   [Esc] back"),
+                TextFont {
+                    font: font.0.clone(),
+                    font_size: 14.0 * scale,
+                    ..default()
+                },
+                TextLayout::new_with_justify(Justify::Center),
+                TextColor(ui_theme::TEXT_DIM),
+                Node {
+                    width: Val::Percent(100.0),
                     ..default()
                 },
             ));
         });
+    });
 }
 
 pub fn update_level_select_menu(
@@ -684,40 +361,55 @@ pub fn update_level_select_menu(
     registry: Res<LevelRegistry>,
     selection: Res<LevelSelection>,
     save: Res<GameSave>,
-    mut menus: Query<&mut Text, With<GameMenuRoot>>,
+    mut pack_value: Query<
+        &mut Text,
+        (
+            With<LevelSelectPackValue>,
+            Without<LevelSelectLevelValue>,
+            Without<LevelSelectStatus>,
+        ),
+    >,
+    mut level_value: Query<
+        &mut Text,
+        (
+            With<LevelSelectLevelValue>,
+            Without<LevelSelectPackValue>,
+            Without<LevelSelectStatus>,
+        ),
+    >,
+    mut status: Query<
+        (&mut Text, &mut TextColor),
+        (
+            With<LevelSelectStatus>,
+            Without<LevelSelectPackValue>,
+            Without<LevelSelectLevelValue>,
+        ),
+    >,
 ) {
     if *state.get() != AppState::LevelSelect {
         return;
     }
-    let pack = registry.pack_by_index(selection.pack_index);
-    let pack_name = pack.map(|p| p.name.as_str()).unwrap_or("?");
-    let level_count = pack.map(|p| p.levels.len()).unwrap_or(0);
-    let completed = pack
-        .and_then(|p| p.levels.get(selection.level_index))
-        .map(|lvl| {
-            save.0
-                .packs
-                .get(pack_name)
-                .and_then(|pp| pp.levels.get(&(selection.level_index + 1).to_string()))
-                .map(|lp| lp.completed)
-                .unwrap_or(false)
-                && lvl.index > 0
-        })
-        .unwrap_or(false);
-    let star = if completed { " *DONE*" } else { "" };
-    let label = format!(
-        "LEVEL SELECT\n\nPack:  {}  ({}/{} packs)\nLevel: {} / {}{}\n\n[Up/Down] change pack   [Left/Right] change level\n[Enter] play            [Esc] back",
-        pack_name,
-        selection.pack_index + 1,
-        registry.packs.len(),
-        selection.level_index + 1,
-        level_count,
-        star,
-    );
-    for mut text in &mut menus {
-        if **text != label {
-            **text = label.clone();
+    let (pack_str, level_str, completed) = level_select_info(&registry, &selection, &save);
+    for mut text in &mut pack_value {
+        if *text.as_str() != pack_str {
+            *text = Text::new(pack_str.clone());
         }
+    }
+    for mut text in &mut level_value {
+        if *text.as_str() != level_str {
+            *text = Text::new(level_str.clone());
+        }
+    }
+    for (mut text, mut color) in &mut status {
+        let wanted = if completed { "COMPLETED" } else { "" };
+        if text.as_str() != wanted {
+            *text = Text::new(wanted);
+        }
+        *color = TextColor(if completed {
+            ui_theme::AMBER
+        } else {
+            ui_theme::TEXT_DIM
+        });
     }
 }
 
@@ -802,6 +494,43 @@ pub fn game_menu_button_input(
             }
             (AppState::GameOver, GameMenuAction::LevelSelect) => {
                 next.set(AppState::LevelSelect);
+                true
+            }
+
+            (AppState::LevelSelect, GameMenuAction::PackPrev) => {
+                let count = registry.packs.len().max(1);
+                selection.pack_index = (selection.pack_index + count - 1) % count;
+                selection.level_index = 0;
+                false
+            }
+            (AppState::LevelSelect, GameMenuAction::PackNext) => {
+                let count = registry.packs.len().max(1);
+                selection.pack_index = (selection.pack_index + 1) % count;
+                selection.level_index = 0;
+                false
+            }
+            (AppState::LevelSelect, GameMenuAction::LevelPrev) => {
+                if let Some(pack) = registry.pack_by_index(selection.pack_index) {
+                    let count = pack.levels.len().max(1);
+                    selection.level_index = (selection.level_index + count - 1) % count;
+                }
+                false
+            }
+            (AppState::LevelSelect, GameMenuAction::LevelNext) => {
+                if let Some(pack) = registry.pack_by_index(selection.pack_index) {
+                    let count = pack.levels.len().max(1);
+                    selection.level_index = (selection.level_index + 1) % count;
+                }
+                false
+            }
+            (AppState::LevelSelect, GameMenuAction::Play) => {
+                load_events.write(LoadLevelEvent { restart: false });
+                begin_playing(&mut cooldown);
+                next.set(AppState::Playing);
+                true
+            }
+            (AppState::LevelSelect, GameMenuAction::MainMenu) => {
+                next.set(AppState::MainMenu);
                 true
             }
 

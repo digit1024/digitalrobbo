@@ -144,17 +144,29 @@ struct SmokeScenario {
     start_cell: Option<Cell>,
     moved: bool,
     error: Option<String>,
+    menu_screen_level_select: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SmokeStep {
     Boot,
     SkipIntro,
+    ShotMainMenu,
+    OpenLevelSelect,
+    ShotMainLevelSelect,
     LoadLevel,
     Warmup,
     ShotBefore,
     Move,
     ShotAfter,
+    EnterPause,
+    ShotPaused,
+    EnterComplete,
+    ShotComplete,
+    EnterOver,
+    ShotOver,
+    EnterLevelSelectInGame,
+    ShotLevelSelectInGame,
     Done,
 }
 
@@ -167,6 +179,7 @@ impl SmokeScenario {
             start_cell: None,
             moved: false,
             error: None,
+            menu_screen_level_select: false,
         }
     }
 
@@ -187,6 +200,8 @@ fn smoke_scenario_system(
     mut cooldown: ResMut<InputCooldown>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut commands: Commands,
+    mut menu_state: ResMut<crate::menu::MainMenuState>,
+    mut menu_dirty: ResMut<crate::menu::MainMenuUiDirty>,
 ) {
     if scenario.step == SmokeStep::Done {
         if scenario.wait_frames > 0 {
@@ -198,6 +213,21 @@ fn smoke_scenario_system(
             scenario.fail(format!("missing screenshot: {}", after_path.display()));
             app_exit.write(AppExit::Error(std::num::NonZeroU8::new(1).unwrap()));
             return;
+        }
+        for name in [
+            "main-menu.png",
+            "main-level-select.png",
+            "paused.png",
+            "level-complete.png",
+            "game-over.png",
+            "level-select-ingame.png",
+        ] {
+            let path = scenario.output_dir.join(name);
+            if !path.is_file() {
+                scenario.fail(format!("missing screenshot: {}", path.display()));
+                app_exit.write(AppExit::Error(std::num::NonZeroU8::new(1).unwrap()));
+                return;
+            }
         }
         if scenario.error.is_some() {
             app_exit.write(AppExit::Error(std::num::NonZeroU8::new(1).unwrap()));
@@ -219,8 +249,32 @@ fn smoke_scenario_system(
         }
         SmokeStep::SkipIntro => {
             next.set(AppState::MainMenu);
+            scenario.step = SmokeStep::ShotMainMenu;
+            scenario.wait_frames = 90;
+        }
+        SmokeStep::ShotMainMenu => {
+            let path = scenario.output_dir.join("main-menu.png");
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
+            scenario.step = SmokeStep::OpenLevelSelect;
+            scenario.wait_frames = 30;
+        }
+        SmokeStep::OpenLevelSelect => {
+            menu_state.screen = crate::menu::MainMenuScreen::LevelSelect;
+            menu_state.selection = 2;
+            menu_dirty.0 = true;
+            scenario.step = SmokeStep::ShotMainLevelSelect;
+            scenario.wait_frames = 40;
+        }
+        SmokeStep::ShotMainLevelSelect => {
+            keys.clear();
+            let path = scenario.output_dir.join("main-level-select.png");
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
             scenario.step = SmokeStep::LoadLevel;
-            scenario.wait_frames = 5;
+            scenario.wait_frames = 30;
         }
         SmokeStep::LoadLevel => {
             selection.pack_index = 0;
@@ -272,6 +326,58 @@ fn smoke_scenario_system(
             commands
                 .spawn(Screenshot::primary_window())
                 .observe(save_to_disk(path));
+            scenario.step = SmokeStep::EnterPause;
+            scenario.wait_frames = 30;
+        }
+        SmokeStep::EnterPause => {
+            next.set(AppState::Paused);
+            scenario.step = SmokeStep::ShotPaused;
+            scenario.wait_frames = 40;
+        }
+        SmokeStep::ShotPaused => {
+            let path = scenario.output_dir.join("paused.png");
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
+            scenario.step = SmokeStep::EnterComplete;
+            scenario.wait_frames = 20;
+        }
+        SmokeStep::EnterComplete => {
+            next.set(AppState::LevelComplete);
+            scenario.step = SmokeStep::ShotComplete;
+            scenario.wait_frames = 40;
+        }
+        SmokeStep::ShotComplete => {
+            let path = scenario.output_dir.join("level-complete.png");
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
+            scenario.step = SmokeStep::EnterOver;
+            scenario.wait_frames = 20;
+        }
+        SmokeStep::EnterOver => {
+            next.set(AppState::GameOver);
+            scenario.step = SmokeStep::ShotOver;
+            scenario.wait_frames = 40;
+        }
+        SmokeStep::ShotOver => {
+            let path = scenario.output_dir.join("game-over.png");
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
+            scenario.step = SmokeStep::EnterLevelSelectInGame;
+            scenario.wait_frames = 20;
+        }
+        SmokeStep::EnterLevelSelectInGame => {
+            next.set(AppState::LevelSelect);
+            scenario.step = SmokeStep::ShotLevelSelectInGame;
+            scenario.wait_frames = 40;
+        }
+        SmokeStep::ShotLevelSelectInGame => {
+            let path = scenario.output_dir.join("level-select-ingame.png");
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
             scenario.step = SmokeStep::Done;
             scenario.wait_frames = 180;
         }
@@ -286,6 +392,16 @@ pub fn run_smoke_scenario(output_dir: &Path) -> Result<(), String> {
     let after_path = output_dir.join("level1-after-move.png");
     let _ = std::fs::remove_file(&before_path);
     let _ = std::fs::remove_file(&after_path);
+    for name in [
+        "main-menu.png",
+        "main-level-select.png",
+        "paused.png",
+        "level-complete.png",
+        "game-over.png",
+        "level-select-ingame.png",
+    ] {
+        let _ = std::fs::remove_file(output_dir.join(name));
+    }
 
     let mut app = crate::build_app();
     app.insert_resource(SmokeScenario::new(output_dir.to_path_buf()));

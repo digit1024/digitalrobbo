@@ -1,7 +1,6 @@
 //! Spawn main-menu world sprites and centered UI.
 
 use bevy::prelude::*;
-use bevy::window::PrimaryWindow;
 
 use super::layout::MainMenuLayout;
 use super::state::{
@@ -46,6 +45,7 @@ pub fn spawn_world(
 
 pub fn spawn_ui(
     commands: &mut Commands,
+    asset_server: &AssetServer,
     font: &GameFont,
     save: &GameSave,
     window: &Window,
@@ -88,7 +88,7 @@ pub fn spawn_ui(
                             font_size: title_size,
                             ..default()
                         },
-                        TextColor(viewport::menu_title_text_color()),
+                        TextColor(crate::ui_theme::ACCENT),
                         Node {
                             margin: UiRect::bottom(Val::Px(gap * 0.5)),
                             ..default()
@@ -101,7 +101,7 @@ pub fn spawn_ui(
                             spawn_settings(column, font, item_size, hint_size, save)
                         }
                         MainMenuScreen::LevelSelect => {
-                            spawn_level_select(column, font, item_size, hint_size)
+                            spawn_level_select(column, asset_server, font, item_size, hint_size)
                         }
                     }
                 });
@@ -140,17 +140,14 @@ fn spawn_settings(
 
     parent
         .spawn((
-            Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(10.0),
-                ..default()
-            },
+            pill_node(item_size),
+            BackgroundColor(Color::NONE),
+            BorderColor::all(Color::NONE),
             MainMenuItem { index: 0 },
         ))
         .with_children(|row| {
             spawn_label(row, font, item_size, "MUSIC");
-            spawn_inline_button(row, font, item_size, "<", MainMenuAction::MusicLess);
+            spawn_inline_button(row, font, item_size, "-", MainMenuAction::MusicLess);
             row.spawn((
                 Text::new(format!("{pct:>3}%")),
                 TextFont {
@@ -161,7 +158,7 @@ fn spawn_settings(
                 TextColor(viewport::menu_title_text_color()),
                 MusicVolumeLabel,
             ));
-            spawn_inline_button(row, font, item_size, ">", MainMenuAction::MusicMore);
+            spawn_inline_button(row, font, item_size, "+", MainMenuAction::MusicMore);
         });
 
     spawn_item_button(parent, font, item_size, 1, mute, MainMenuAction::ToggleMute);
@@ -170,59 +167,70 @@ fn spawn_settings(
         parent,
         font,
         hint_size,
-        "[< / >] volume   [M] mute   [Esc] back",
+        "[Left/Right] volume   [M] mute   [Esc] back",
     );
 }
 
-fn spawn_level_select(parent: &mut ChildSpawnerCommands, font: &GameFont, item_size: f32, hint_size: f32) {
+fn spawn_level_select(
+    parent: &mut ChildSpawnerCommands,
+    asset_server: &AssetServer,
+    font: &GameFont,
+    item_size: f32,
+    hint_size: f32,
+) {
+    let scale = item_size / 20.0;
     parent
         .spawn((
-            Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(10.0),
-                ..default()
-            },
+            pill_node(item_size),
+            BackgroundColor(Color::NONE),
+            BorderColor::all(Color::NONE),
             MainMenuItem { index: 0 },
         ))
         .with_children(|row| {
-            spawn_inline_button(row, font, item_size, "<", MainMenuAction::PackPrev);
+            crate::ui_theme::spawn_small_icon_button(row, asset_server, item_size * 1.8, scale, "ui/next.png", true, MainMenuAction::PackPrev);
             row.spawn((
-                Text::new("Pack: …"),
+                Text::new("…"),
                 TextFont {
                     font: font.0.clone(),
                     font_size: item_size,
                     ..default()
                 },
                 TextColor(COLOR_ITEM),
+                Node {
+                    flex_grow: 1.0,
+                    ..default()
+                },
+                TextLayout::new_with_justify(Justify::Center),
                 LevelSelectPackLabel,
             ));
-            spawn_inline_button(row, font, item_size, ">", MainMenuAction::PackNext);
+            crate::ui_theme::spawn_small_icon_button(row, asset_server, item_size * 1.8, scale, "ui/next.png", false, MainMenuAction::PackNext);
         });
 
     parent
         .spawn((
-            Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(10.0),
-                ..default()
-            },
+            pill_node(item_size),
+            BackgroundColor(Color::NONE),
+            BorderColor::all(Color::NONE),
             MainMenuItem { index: 1 },
         ))
         .with_children(|row| {
-            spawn_inline_button(row, font, item_size, "<", MainMenuAction::LevelPrev);
+            crate::ui_theme::spawn_small_icon_button(row, asset_server, item_size * 1.8, scale, "ui/next.png", true, MainMenuAction::LevelPrev);
             row.spawn((
-                Text::new("Level: …"),
+                Text::new("…"),
                 TextFont {
                     font: font.0.clone(),
                     font_size: item_size,
                     ..default()
                 },
                 TextColor(COLOR_ITEM),
+                Node {
+                    flex_grow: 1.0,
+                    ..default()
+                },
+                TextLayout::new_with_justify(Justify::Center),
                 LevelSelectLevelLabel,
             ));
-            spawn_inline_button(row, font, item_size, ">", MainMenuAction::LevelNext);
+            crate::ui_theme::spawn_small_icon_button(row, asset_server, item_size * 1.8, scale, "ui/next.png", false, MainMenuAction::LevelNext);
         });
 
     parent.spawn((
@@ -232,7 +240,7 @@ fn spawn_level_select(parent: &mut ChildSpawnerCommands, font: &GameFont, item_s
             font_size: hint_size,
             ..default()
         },
-        TextColor(COLOR_HINT),
+        TextColor(crate::ui_theme::AMBER),
         LevelSelectStatusLabel,
     ));
 
@@ -242,7 +250,7 @@ fn spawn_level_select(parent: &mut ChildSpawnerCommands, font: &GameFont, item_s
         parent,
         font,
         hint_size,
-        "[Up/Down] pack   [< / >] level   [Enter] play",
+        "[Up/Down] pack   [Left/Right] level   [Enter] play",
     );
 }
 
@@ -257,17 +265,15 @@ fn spawn_item_button(
     parent
         .spawn((
             Button,
-            Node {
-                padding: UiRect::axes(Val::Px(8.0), Val::Px(4.0)),
-                ..default()
-            },
+            pill_node(font_size),
             BackgroundColor(Color::NONE),
+            BorderColor::all(Color::NONE),
             MainMenuItem { index },
             action,
         ))
         .with_children(|btn| {
             btn.spawn((
-                Text::new(format!("  {label}")),
+                Text::new(label),
                 TextFont {
                     font: font.0.clone(),
                     font_size,
@@ -276,6 +282,20 @@ fn spawn_item_button(
                 TextColor(COLOR_ITEM),
             ));
         });
+}
+
+fn pill_node(font_size: f32) -> Node {
+    Node {
+        width: Val::Px(font_size * 11.0),
+        height: Val::Px(font_size * 2.3),
+        flex_direction: FlexDirection::Row,
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::Center,
+        column_gap: Val::Px(10.0),
+        border: UiRect::all(Val::Px(2.0)),
+        border_radius: BorderRadius::all(Val::Px(12.0)),
+        ..default()
+    }
 }
 
 fn spawn_inline_button(
@@ -338,6 +358,7 @@ fn spawn_hint(parent: &mut ChildSpawnerCommands, font: &GameFont, font_size: f32
 
 pub fn rebuild_ui(
     commands: &mut Commands,
+    asset_server: &AssetServer,
     font: &GameFont,
     save: &GameSave,
     window: &Window,
@@ -347,7 +368,7 @@ pub fn rebuild_ui(
     for entity in roots.iter().collect::<Vec<_>>() {
         commands.entity(entity).despawn();
     }
-    spawn_ui(commands, font, save, window, screen);
+    spawn_ui(commands, asset_server, font, save, window, screen);
 }
 
 pub fn init_on_enter(
@@ -366,5 +387,5 @@ pub fn init_on_enter(
     let layout = MainMenuLayout::from_window(window);
     commands.insert_resource(layout);
     spawn_world(commands, asset_server, &layout, window);
-    spawn_ui(commands, font, save, window, menu_state.screen);
+    spawn_ui(commands, asset_server, font, save, window, menu_state.screen);
 }

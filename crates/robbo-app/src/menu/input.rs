@@ -12,13 +12,13 @@ use super::state::{
 };
 use crate::app_state::AppState;
 use crate::audio::{
-    adjust_music_volume, apply_live_music_volume, is_muted, music_volume_percent, toggle_mute,
+    adjust_music_volume, apply_live_music_volume, music_volume_percent, toggle_mute,
     BgmState, MUSIC_VOLUME_STEP,
 };
 use crate::bridge::LoadLevelEvent;
 use crate::input::{begin_playing, InputCooldown};
 use crate::levels::{resolve_last_level, LevelRegistry, LevelSelection};
-use crate::persistence::{persist_save, GameSave, SaveBackend};
+use crate::persistence::{GameSave, SaveBackend};
 use crate::viewport;
 
 const COLOR_ITEM: Color = Color::srgb(0.95, 0.95, 1.0);
@@ -60,6 +60,7 @@ pub fn refresh_ui_if_dirty(
     mut dirty: ResMut<MainMenuUiDirty>,
     state: Res<State<AppState>>,
     mut commands: Commands,
+    asset_server: Res<AssetServer>,
     font: Res<crate::persistence::GameFont>,
     save: Res<GameSave>,
     menu_state: Res<MainMenuState>,
@@ -75,6 +76,7 @@ pub fn refresh_ui_if_dirty(
     };
     rebuild_ui(
         &mut commands,
+        &asset_server,
         &font,
         &save,
         window,
@@ -86,14 +88,13 @@ pub fn refresh_ui_if_dirty(
 pub fn update_highlight(
     state: Res<State<AppState>>,
     menu_state: Res<MainMenuState>,
-    items: Query<(&MainMenuItem, &Children, Option<&Button>)>,
-    mut item_texts: Query<
-        &mut Text,
+    mut items: Query<
         (
-            Without<MusicVolumeLabel>,
-            Without<LevelSelectPackLabel>,
-            Without<LevelSelectLevelLabel>,
-            Without<LevelSelectStatusLabel>,
+            &MainMenuItem,
+            &Children,
+            Option<&Button>,
+            &mut BackgroundColor,
+            &mut BorderColor,
         ),
     >,
     mut item_colors: Query<
@@ -110,33 +111,25 @@ pub fn update_highlight(
         return;
     }
 
-    for (item, children, is_button) in &items {
+    for (item, children, _is_button, mut bg, mut border) in &mut items {
         let selected = item.index == menu_state.selection;
-        for (i, child) in children.iter().enumerate() {
-            if is_button.is_some() {
-                if let Ok(mut text) = item_texts.get_mut(child) {
-                    let body = text.to_string().trim_start_matches(['>', ' ']).to_string();
-                    **text = if selected {
-                        format!("> {body}")
-                    } else {
-                        format!("  {body}")
-                    };
-                }
-                if let Ok(mut color) = item_colors.get_mut(child) {
-                    *color = if selected {
-                        TextColor(COLOR_SELECTED)
-                    } else {
-                        TextColor(COLOR_ITEM)
-                    };
-                }
-            } else if i == 0 {
-                if let Ok(mut color) = item_colors.get_mut(child) {
-                    *color = if selected {
-                        TextColor(COLOR_SELECTED)
-                    } else {
-                        TextColor(COLOR_ITEM)
-                    };
-                }
+        *bg = BackgroundColor(if selected {
+            crate::ui_theme::PRIMARY_BG
+        } else {
+            Color::srgba(0.05, 0.07, 0.13, 0.35)
+        });
+        *border = BorderColor::all(if selected {
+            crate::ui_theme::ACCENT
+        } else {
+            Color::srgba(0.45, 0.60, 0.80, 0.30)
+        });
+        for child in children.iter() {
+            if let Ok(mut color) = item_colors.get_mut(child) {
+                *color = if selected {
+                    TextColor(COLOR_SELECTED)
+                } else {
+                    TextColor(COLOR_ITEM)
+                };
             }
         }
     }
@@ -168,8 +161,30 @@ pub fn update_level_select_labels_system(
     registry: Res<LevelRegistry>,
     level_selection: Res<LevelSelection>,
     save: Res<GameSave>,
-    mut pack_labels: Query<&mut Text, (With<LevelSelectPackLabel>, Without<LevelSelectLevelLabel>)>,
-    mut level_labels: Query<&mut Text, (With<LevelSelectLevelLabel>, Without<LevelSelectPackLabel>)>,
+    mut pack_labels: Query<
+        &mut Text,
+        (
+            With<LevelSelectPackLabel>,
+            Without<LevelSelectLevelLabel>,
+            Without<LevelSelectStatusLabel>,
+        ),
+    >,
+    mut level_labels: Query<
+        &mut Text,
+        (
+            With<LevelSelectLevelLabel>,
+            Without<LevelSelectPackLabel>,
+            Without<LevelSelectStatusLabel>,
+        ),
+    >,
+    mut status_labels: Query<
+        &mut Text,
+        (
+            With<LevelSelectStatusLabel>,
+            Without<LevelSelectPackLabel>,
+            Without<LevelSelectLevelLabel>,
+        ),
+    >,
 ) {
     if *state.get() != AppState::MainMenu || menu_state.screen != MainMenuScreen::LevelSelect {
         return;
@@ -180,6 +195,7 @@ pub fn update_level_select_labels_system(
         &save,
         &mut pack_labels,
         &mut level_labels,
+        &mut status_labels,
     );
 }
 
@@ -187,8 +203,30 @@ fn update_level_select_labels(
     registry: &LevelRegistry,
     selection: &LevelSelection,
     save: &GameSave,
-    pack_labels: &mut Query<&mut Text, (With<LevelSelectPackLabel>, Without<LevelSelectLevelLabel>)>,
-    level_labels: &mut Query<&mut Text, (With<LevelSelectLevelLabel>, Without<LevelSelectPackLabel>)>,
+    pack_labels: &mut Query<
+        &mut Text,
+        (
+            With<LevelSelectPackLabel>,
+            Without<LevelSelectLevelLabel>,
+            Without<LevelSelectStatusLabel>,
+        ),
+    >,
+    level_labels: &mut Query<
+        &mut Text,
+        (
+            With<LevelSelectLevelLabel>,
+            Without<LevelSelectPackLabel>,
+            Without<LevelSelectStatusLabel>,
+        ),
+    >,
+    status_labels: &mut Query<
+        &mut Text,
+        (
+            With<LevelSelectStatusLabel>,
+            Without<LevelSelectPackLabel>,
+            Without<LevelSelectLevelLabel>,
+        ),
+    >,
 ) {
     let pack = registry.pack_by_index(selection.pack_index);
     let pack_name = pack.map(|p| p.name.as_str()).unwrap_or("?");
@@ -206,21 +244,14 @@ fn update_level_select_labels(
                 && lvl.index > 0
         })
         .unwrap_or(false);
-    let star = if completed { "  *completed*" } else { "" };
-
     for mut text in pack_labels.iter_mut() {
-        **text = format!(
-            "Pack: {pack_name}  ({}/{pack_count})",
-            selection.pack_index + 1
-        );
+        **text = format!("{pack_name}  ({}/{pack_count})", selection.pack_index + 1);
     }
     for mut text in level_labels.iter_mut() {
-        **text = format!(
-            "Level: {} / {}{}",
-            selection.level_index + 1,
-            level_count,
-            star
-        );
+        **text = format!("{} / {}", selection.level_index + 1, level_count);
+    }
+    for mut text in status_labels.iter_mut() {
+        **text = if completed { "COMPLETED" } else { "" }.to_string();
     }
 }
 

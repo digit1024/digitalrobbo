@@ -22,6 +22,7 @@ mod render;
 mod touch_controls;
 mod ui;
 mod ui_anim;
+mod ui_theme;
 mod viewport;
 
 pub mod test_harness;
@@ -207,6 +208,7 @@ fn configure_app(app: &mut App, allow_any_thread: bool) {
                 ui_anim::tick_ui_fade,
                 hud_button_input,
                 game_menu_button_input,
+                ui_theme::update_themed_buttons,
                 editor::editor_toggle,
                 iso::toggle_isometric,
                 camera::zoom_keyboard_input,
