@@ -10,8 +10,8 @@ android {
         applicationId "org.bevyengine.digitalrobbo"
         minSdk 31
         targetSdk 33
-        versionCode 3
-        versionName "1.2.0"
+        versionCode 4
+        versionName "1.2.1"
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_STL=c++_shared"
