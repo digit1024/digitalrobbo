@@ -18,7 +18,7 @@ assets/
 │   ├── music/          # BGM pool (Kevin MacLeod, CC BY 3.0)
 │   └── sfx/            # one-shot effects
 ├── fonts/
-│   └── MarkerFelt.ttf
+│   └── ShantellSans.ttf (+ OFL.txt)
 ├── ui/                 # menu backgrounds and icons
 ├── sprites/            # gameplay sprites
 ├── levels/             # .dat packs
@@ -49,7 +49,7 @@ assets/
 
 Level BGM index = `level_content_seed(level) % level_music.len()` (`robbo-formats/level_hash.rs`).
 
-Fetch script: `scripts/fetch_digit_assets.sh` (DigitAdventures source). Attribution: `assets/AUDIO_ATTRIBUTION.md`.
+Fetch script: `scripts/fetch_digit_assets.sh` (DigitAdventures source). Attribution and licensing: `assets/AUDIO_ATTRIBUTION.md`. Font: Shantell Sans (OFL, vendored).
 
 ## Skin manifest schema (RON)
 

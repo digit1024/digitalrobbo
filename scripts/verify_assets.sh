@@ -29,7 +29,7 @@ for name in space planet menu_panel facebook replay next replays settingss bmide
 done
 
 # Font
-check "fonts/MarkerFelt.ttf"
+check "fonts/ShantellSans.ttf"
 
 # Audio manifest entries
 MANIFEST="$ASSETS/audio/manifest.ron"

@@ -57,7 +57,7 @@ stateDiagram-v2
 - Remappable keys
 - Colour-blind friendly alternate palette (settings)
 - Optional grid overlay for tile clarity
-- Scalable UI text (`MarkerFelt.ttf`)
+- Scalable UI text (`ShantellSans.ttf`, OFL)
 
 ## Implementation
 

@@ -38,8 +38,7 @@ slice_atlas() {
 }
 
 # ── fonts ─────────────────────────────────────────────────────────────
-fetch "$ROOT/assets/fonts/MarkerFelt.ttf" \
-    "$BASE/fonts/Marker%20Felt.ttf"
+# Shantell Sans (OFL) is vendored in assets/fonts/; see assets/fonts/OFL.txt.
 
 # ── UI ──────────────────────────────────────────────────────────────────
 for name in space.png planet.png mute.png unmute.png settings.png giveUp.png settingss.png replays.png facebook.png next.png replay.png; do

@@ -209,7 +209,7 @@ pub struct GameFont(pub Handle<Font>);
 
 pub fn load_game_font(asset_server: Res<AssetServer>, mut commands: Commands) {
     commands.insert_resource(GameFont(
-        asset_server.load("fonts/MarkerFelt.ttf"),
+        asset_server.load("fonts/ShantellSans.ttf"),
     ));
 }
 
