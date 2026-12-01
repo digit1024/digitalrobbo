@@ -1,0 +1,2 @@
+- Replaced the proprietary MarkerFelt font with Shantell Sans (SIL OFL)
+- F-Droid metadata and fastlane store assets (icon, screenshots, changelogs)
