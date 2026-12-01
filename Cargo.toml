@@ -17,3 +17,8 @@ bevy = { version = "0.18", default-features = true }
 serde = { version = "1", features = ["derive"] }
 ron = "0.8"
 thiserror = "2"
+
+# Android UI-flicker fix (bevy#14710 / wgpu#8853): 1-line barrier backport on wgpu-types 27.0.1.
+# Remove once Bevy ships wgpu >= 29.
+[patch.crates-io]
+wgpu-types = { git = "https://github.com/NiklasEi/wgpu", branch = "patch-bevy-flickering-android" }
