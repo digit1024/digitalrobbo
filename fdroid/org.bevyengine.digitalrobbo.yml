@@ -1,0 +1,59 @@
+Categories:
+  - Games
+License: GPL-3.0-or-later
+AuthorName: digit1024
+AuthorWeb: https://github.com/digit1024
+SourceCode: https://github.com/digit1024/digitalrobbo
+IssueTracker: https://github.com/digit1024/digitalrobbo/issues
+Changelog: https://github.com/digit1024/digitalrobbo/releases
+
+AutoName: DigitalRobbo
+Summary: "Robbo returns: push crates, dodge bears, collect every screw."
+Description: |-
+  Robbo is a little robot with one job: collect every screw on the level and
+  reach the escape capsule. Between him and that capsule stand crates to push,
+  crumbling floors, lasers, teleporters, badly-timed bombs, and bears that
+  wander exactly where you don't need them.
+
+  DigitalRobbo is a remake of Janusz Pelc's Atari classic, built on the same
+  level format and the same rules as GNU Robbo - so the community's level packs
+  play exactly the way you remember, and your old .dat files still work.
+
+  * 25 level packs from the Robbo community, over 800 levels
+  * Faithful simulation: pushing, shooting, magnets, barriers and bomb chains
+    behave like GNU Robbo
+  * Touch controls, undo/redo, best times and try counts per level
+  * An isometric view, if straight walls bore you
+
+  No ads, no tracking, no accounts, no in-app purchases. The code is
+  GPL-3.0-or-later and stands on GNU Robbo's open-source shoulders.
+
+RepoType: git
+Repo: https://github.com/digit1024/digitalrobbo.git
+
+Builds:
+  - versionName: '1.2.0'
+    versionCode: 3
+    commit: v1.2.0
+    sudo:
+      - apt-get update
+      - apt-get install -y cargo rustc clang libclang-dev
+    prebuild:
+      - cargo install cargo-ndk --locked
+    build:
+      - cargo ndk -P 31 -t arm64-v8a -t armeabi-v7a -o mobile/android/app/src/main/jniLibs
+        build --release -p robbo-app
+    ndk: r27c
+    gradle: yes
+
+AllowedAPKSigningKeys: ''
+
+AntiFeatures: {}
+
+MaintainerNotes: |-
+  Rust cross-build via cargo-ndk into gradle jniLibs; assets (sprites, levels,
+  audio) are vendored in the repository under free licenses, see
+  assets/AUDIO_ATTRIBUTION.md. Descriptions and screenshots are provided via
+  fastlane metadata in the source repo.
+
+ArchivePolicy: 0

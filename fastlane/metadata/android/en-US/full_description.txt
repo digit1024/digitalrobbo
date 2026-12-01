@@ -1,0 +1,16 @@
+Robbo is a little robot with one job: collect every screw on the level and reach the escape capsule. Between him and that capsule stand crates to push, crumbling floors, lasers, teleporters, badly-timed bombs, and bears that wander exactly where you don't need them.
+
+DigitalRobbo is a remake of Janusz Pelc's Atari classic, built on the same level format and the same rules as GNU Robbo - so the community's level packs play exactly the way you remember, and your old .dat files still work.
+
+<i>What's in the box</i>
+
+* 25 level packs from the Robbo community, from the 1989 original to modern sets - over 800 levels
+* Faithful simulation: pushing, shooting, magnets, barriers and bomb chains behave like GNU Robbo
+* Touch controls on Android, keyboard on desktop, and a browser build for the impatient
+* Undo and redo, because dying one tile from the exit deserves a second chance
+* Best times and try counts per level for the speedrunners
+* An isometric view, if straight walls bore you
+
+No ads, no tracking, no accounts, no in-app purchases. Just you, a robot, and a very unfair crate.
+
+The code is GPL-3.0-or-later and stands on GNU Robbo's open-source shoulders. If you enjoy it, pay the original a visit - this game exists because Janusz Pelc and the GNU Robbo community kept Robbo alive.
